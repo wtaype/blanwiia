@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.blankwii.app.core.model.Smile
+import com.blankwii.app.ui.components.AvatarImage
 import com.blankwii.app.ui.components.GlassCard
 import com.blankwii.app.ui.theme.WiCss
 import com.blankwii.app.ui.theme.WiText
@@ -100,13 +101,10 @@ private fun MenuProfileHeader(profile: Smile?, onClose: () -> Unit) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .background(WiCss.mco.copy(alpha = 0.22f))
-                    .border(1.5.dp, WiCss.brd, CircleShape),
+                    .size(54.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(profile?.nombreCompleto?.take(1)?.uppercase().orEmpty().ifBlank { "B" }, style = WiText.h3.copy(color = WiCss.mco))
+                AvatarImage(profile = profile, size = 54.dp)
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(profile?.nombreCompleto?.ifBlank { "BlankWii" } ?: "BlankWii", style = WiText.h2, maxLines = 1, overflow = TextOverflow.Ellipsis)

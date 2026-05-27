@@ -23,18 +23,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Feedback
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Mail
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,14 +46,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.blankwii.app.R
 import com.blankwii.app.core.model.Smile
+import com.blankwii.app.ui.components.AvatarImage
 import com.blankwii.app.ui.components.GlassCard
 import com.blankwii.app.ui.components.GoldPill
 import com.blankwii.app.ui.components.WiButton
@@ -64,9 +62,38 @@ import com.blankwii.app.ui.theme.WiCss
 import com.blankwii.app.ui.theme.WiText
 import com.blankwii.app.ui.theme.WiThemeColors
 import com.blankwii.app.ui.theme.WiThemes
-import com.blankwii.app.ui.theme.WiiFontFamily
 
-private enum class AjustesPage { Main, Personal, Password }
+private enum class AjustesPage { Main, Personal, Notifications, Password }
+
+private data class NotificationPrefs(
+    val reminders: Boolean = true,
+    val updates: Boolean = true,
+    val premium: Boolean = true,
+)
+
+private object NotificationPrefsStore {
+    private const val PREFS = "blankwii_notification_prefs"
+    private const val KEY_REMINDERS = "reminders"
+    private const val KEY_UPDATES = "updates"
+    private const val KEY_PREMIUM = "premium"
+
+    fun load(context: android.content.Context): NotificationPrefs {
+        val prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        return NotificationPrefs(
+            reminders = prefs.getBoolean(KEY_REMINDERS, true),
+            updates = prefs.getBoolean(KEY_UPDATES, true),
+            premium = prefs.getBoolean(KEY_PREMIUM, true),
+        )
+    }
+
+    fun save(context: android.content.Context, prefs: NotificationPrefs) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_REMINDERS, prefs.reminders)
+            .putBoolean(KEY_UPDATES, prefs.updates)
+            .putBoolean(KEY_PREMIUM, prefs.premium)
+            .apply()
+    }
+}
 
 @Composable
 fun Ajustes(
@@ -88,11 +115,13 @@ fun Ajustes(
             activeTheme = activeTheme,
             onSelectTheme = { viewModel.changeTheme(it) },
             onPersonal = { page = AjustesPage.Personal },
+            onNotifications = { page = AjustesPage.Notifications },
             onPassword = { page = AjustesPage.Password },
             onNavigate = onNavigate,
             onLogout = onLogout,
         )
         AjustesPage.Personal -> SettingsSubPage(onBack = ::backToMain) { PersonalInfo(state.profile) }
+        AjustesPage.Notifications -> SettingsSubPage(onBack = ::backToMain) { NotificationSettings() }
         AjustesPage.Password -> SettingsSubPage(onBack = ::backToMain) { PasswordSettings(state.profile, state.authLoading) { viewModel.recoverPassword(it) } }
     }
 }
@@ -103,6 +132,7 @@ private fun AjustesMain(
     activeTheme: WiThemeColors,
     onSelectTheme: (WiThemeColors) -> Unit,
     onPersonal: () -> Unit,
+    onNotifications: () -> Unit,
     onPassword: () -> Unit,
     onNavigate: (WiPage) -> Unit,
     onLogout: () -> Unit,
@@ -118,21 +148,18 @@ private fun AjustesMain(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
-                            .size(104.dp)
-                            .clip(CircleShape)
-                            .background(WiCss.mco.copy(alpha = 0.18f))
-                            .border(2.dp, WiCss.brd, CircleShape),
+                            .size(104.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = profile?.nombreCompleto?.take(1)?.uppercase().orEmpty().ifBlank { "B" },
-                            style = WiText.display.copy(color = WiCss.mco, fontSize = 42.sp)
-                        )
+                        AvatarImage(profile = profile, size = 104.dp)
                     }
                     Text(profile?.nombreCompleto?.ifBlank { profile.usuario } ?: "Usuario BlankWii", style = WiText.h2, modifier = Modifier.padding(top = 12.dp))
                     Text(profile?.email.orEmpty(), style = WiText.small, modifier = Modifier.padding(top = 2.dp))
                     
-                    GoldPill(profile?.plan?.uppercase() ?: "FREE", modifier = Modifier.padding(top = 10.dp))
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProfileChip(profile?.plan?.uppercase().orEmpty().ifBlank { "FREE" }, Icons.Rounded.Verified)
+                        ProfileChip(profile?.rol?.lowercase().orEmpty().ifBlank { "usuario" }, Icons.Rounded.Person)
+                    }
                 }
             }
         }
@@ -141,26 +168,27 @@ private fun AjustesMain(
         item {
             GlassCard(Modifier.fillMaxWidth(), intensity = 0.62f) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text("Personalizar tema", style = WiText.h3.copy(color = WiCss.mco))
-                    Text("Selecciona una paleta de color profesional.", style = WiText.tiny, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
+                    Text("Personalizar tema", style = WiText.h3.copy(color = WiCss.tx1))
+                    Text("Selecciona una paleta de color profesional.", style = WiText.tiny, modifier = Modifier.padding(top = 2.dp, bottom = 16.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         WiThemes.forEach { theme ->
                             val isSelected = theme.name == activeTheme.name
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(theme.mco)
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (theme.name == "Futuro") theme.mco else theme.mbg)
                                     .clickable { onSelectTheme(theme) }
                                     .border(
-                                        width = if (isSelected) 3.dp else 1.dp,
-                                        color = if (isSelected) WiCss.white else theme.brd.copy(alpha = 0.60f),
-                                        shape = CircleShape,
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) WiCss.tx.copy(alpha = 0.86f) else theme.brd.copy(alpha = 0.70f),
+                                        shape = RoundedCornerShape(12.dp),
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -168,7 +196,7 @@ private fun AjustesMain(
                                     Icon(
                                         imageVector = Icons.Rounded.Check,
                                         contentDescription = "Seleccionado",
-                                        tint = if (theme.name == "Oro" || theme.name == "Paz") Color.Black else Color.White,
+                                        tint = if (theme.name == "Oro" || theme.name == "Paz" || theme.name == "Futuro") Color.Black else Color.White,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -186,15 +214,9 @@ private fun AjustesMain(
                 Column {
                     SettingsRow(Icons.Rounded.Person, "Informacion personal", profile?.usuario?.let { "@$it" }.orEmpty(), onPersonal)
                     HorizontalDivider(color = WiCss.brd.copy(alpha = 0.22f))
+                    SettingsRow(Icons.Rounded.Notifications, "Notificacion", "Mensajes y recordatorios", onNotifications)
+                    HorizontalDivider(color = WiCss.brd.copy(alpha = 0.22f))
                     SettingsRow(Icons.Rounded.Password, "Contrasena", "Recuperar acceso por correo", onPassword)
-                    HorizontalDivider(color = WiCss.brd.copy(alpha = 0.22f))
-                    SettingsRow(Icons.Rounded.Security, "Privacidad", "Politica de datos base", { onNavigate(WiPage.Privacidad) })
-                    HorizontalDivider(color = WiCss.brd.copy(alpha = 0.22f))
-                    SettingsRow(Icons.Rounded.Info, "Acerca de la app", "Informacion y detalles", { onNavigate(WiPage.Acerca) })
-                    HorizontalDivider(color = WiCss.brd.copy(alpha = 0.22f))
-                    SettingsRow(Icons.Rounded.Mail, "Contacto de ayuda", "Canales oficiales", { onNavigate(WiPage.Contacto) })
-                    HorizontalDivider(color = WiCss.brd.copy(alpha = 0.22f))
-                    SettingsRow(Icons.Rounded.Feedback, "Feedback", "Ideas y comentarios", { onNavigate(WiPage.Feedback) })
                 }
             }
         }
@@ -277,8 +299,72 @@ private fun PersonalInfo(profile: Smile?) {
                         HorizontalDivider(color = WiCss.brd.copy(alpha = 0.15f))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                             Box(Modifier.weight(1f)) { InfoColumn("Usuario", "@${profile.usuario}") }
-                            Box(Modifier.weight(1f)) { InfoColumn("Rol", profile.rol.uppercase()) }
+                            Box(Modifier.weight(1f)) { InfoColumn("Rol", profile.rol.lowercase()) }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationSettings() {
+    val context = LocalContext.current
+    var prefs by remember { mutableStateOf(NotificationPrefsStore.load(context)) }
+
+    fun update(next: NotificationPrefs) {
+        prefs = next
+        NotificationPrefsStore.save(context, next)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth(), intensity = 0.78f) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(WiCss.mco.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Notifications, null, tint = WiCss.mco, modifier = Modifier.size(24.dp))
+                    }
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text("Notificacion", style = WiText.h2)
+                        Text("Controla que avisos quieres recibir.", style = WiText.small)
+                    }
+                }
+            }
+        }
+        item {
+            GlassCard(Modifier.fillMaxWidth(), intensity = 0.58f) {
+                Text("Guardado en este celular", style = WiText.h3)
+                Text(
+                    "Tus preferencias viven localmente para que cada app decida despues si sincroniza o usa push.",
+                    style = WiText.body,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+        item {
+            GlassCard(Modifier.fillMaxWidth(), intensity = 0.58f) {
+                Column {
+                    PreferenceRow("Recordatorios", "Avisos diarios y seguimiento suave", prefs.reminders) {
+                        update(prefs.copy(reminders = it))
+                    }
+                    HorizontalDivider(color = WiCss.brd.copy(alpha = 0.22f))
+                    PreferenceRow("Novedades", "Actualizaciones importantes de la app", prefs.updates) {
+                        update(prefs.copy(updates = it))
+                    }
+                    HorizontalDivider(color = WiCss.brd.copy(alpha = 0.22f))
+                    PreferenceRow("Mensajes premium", "Consejos, logros y contenido especial", prefs.premium) {
+                        update(prefs.copy(premium = it))
                     }
                 }
             }
@@ -368,6 +454,38 @@ private fun SettingsSubPage(onBack: () -> Unit, content: @Composable () -> Unit)
 }
 
 @Composable
+private fun ProfileChip(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .background(WiCss.mco.copy(alpha = 0.18f))
+            .border(1.dp, WiCss.brd.copy(alpha = 0.42f), RoundedCornerShape(99.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = WiCss.mco, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.size(5.dp))
+        Text(text, style = WiText.tiny.copy(color = WiCss.mco, fontWeight = FontWeight.Bold), maxLines = 1)
+    }
+}
+
+@Composable
+private fun PreferenceRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = WiText.h3.copy(fontSize = 17.sp))
+            Text(subtitle, style = WiText.small, modifier = Modifier.padding(top = 3.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
 private fun SettingsRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
@@ -391,8 +509,8 @@ private fun SettingsRow(
             Icon(icon, null, tint = WiCss.mco, modifier = Modifier.size(18.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text(title, style = WiText.h3.copy(fontSize = 14.sp))
-            if (subtitle.isNotBlank()) Text(subtitle, style = WiText.tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = WiText.h3.copy(fontSize = 17.sp))
+            if (subtitle.isNotBlank()) Text(subtitle, style = WiText.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.Rounded.PlayArrow, null, tint = WiCss.mco.copy(alpha = 0.50f), modifier = Modifier.size(16.dp))
     }

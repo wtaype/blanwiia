@@ -11,6 +11,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import com.blankwii.app.core.auth.AuthRepository
 import com.blankwii.app.core.model.Smile
+import com.blankwii.app.core.streak.StreakState
+import com.blankwii.app.core.streak.StreakStore
 import com.blankwii.app.feature.auth.AuthScreen
 import com.blankwii.app.ui.theme.BlankWiiTheme
 import com.blankwii.app.ui.theme.WiThemeColors
@@ -56,6 +59,7 @@ private fun BlankWiiShell(
     var menuOpen by remember { mutableStateOf(false) }
     var backStack by remember { mutableStateOf<List<WiPage>>(emptyList()) }
     var horizontalDrag by remember { mutableStateOf(0f) }
+    var streak by remember { mutableStateOf(StreakState()) }
 
     if (uiState.profile == null) {
         AuthScreen(
@@ -67,6 +71,10 @@ private fun BlankWiiShell(
     }
 
     val activeProfile = uiState.profile
+
+    LaunchedEffect(activeProfile.uid) {
+        streak = StreakStore.touch(context)
+    }
 
     fun openPage(page: WiPage, addToHistory: Boolean = true) {
         if (page == currentPage) return
@@ -109,8 +117,11 @@ private fun BlankWiiShell(
                 profile = activeProfile,
                 currentPage = currentPage,
                 onHome = { openPage(WiPage.Pantalla1, addToHistory = false) },
+                onStreak = { openPage(WiPage.Racha) },
                 onNotifications = { openPage(WiPage.Pantalla4) },
                 onMenu = { menuOpen = true },
+                streakCount = streak.current,
+                streakActive = streak.activeToday,
                 showBack = false,
                 onBack = ::goBack,
             )
@@ -144,6 +155,7 @@ private fun BlankWiiShell(
             TemplatePage(
                 page = currentPage,
                 state = uiState,
+                streak = streak,
                 viewModel = viewModel,
                 onNavigate = { openPage(it) },
                 onLogout = { viewModel.logout(context) }

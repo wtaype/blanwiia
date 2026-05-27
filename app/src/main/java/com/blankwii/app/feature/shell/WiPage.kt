@@ -3,6 +3,7 @@ package com.blankwii.app.feature.shell
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Widgets
@@ -23,10 +24,11 @@ enum class WiPage(val label: String, val subtitle: String, val icon: ImageVector
     Terminos("Terminos", "Condiciones de uso", Icons.Rounded.Description, isMain = false),
     Privacidad("Privacidad", "Politica base", Icons.Rounded.Security, isMain = false),
     Contacto("Contacto", "Canales de soporte", Icons.Rounded.Mail, isMain = false),
+    Racha("Racha", "Progreso diario", Icons.Rounded.LocalFireDepartment, isMain = false),
     Feedback("Feedback", "Ideas y mejoras", Icons.Rounded.Feedback, isMain = false);
 
     companion object {
         val mainPages = listOf(Pantalla1, Pantalla2, Pantalla3, Pantalla4, Ajustes)
-        val aboutPages = listOf(Acerca, Terminos, Privacidad, Contacto, Feedback)
+        val aboutPages = listOf(Acerca, Terminos, Privacidad, Contacto, Racha, Feedback)
     }
 }

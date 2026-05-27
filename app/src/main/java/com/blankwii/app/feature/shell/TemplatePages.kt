@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.blankwii.app.R
 import com.blankwii.app.core.model.Smile
+import com.blankwii.app.core.streak.StreakState
 import com.blankwii.app.ui.components.GlassCard
 import com.blankwii.app.ui.components.GoldPill
 import com.blankwii.app.ui.components.saludar
@@ -60,6 +61,7 @@ import com.blankwii.app.ui.theme.WiThemes
 fun TemplatePage(
     page: WiPage,
     state: BlankWiiUiState,
+    streak: StreakState,
     viewModel: BlankWiiViewModel,
     onNavigate: (WiPage) -> Unit,
     onLogout: () -> Unit
@@ -67,6 +69,7 @@ fun TemplatePage(
     when (page) {
         WiPage.Pantalla1 -> HomePage(state.profile, onNavigate)
         WiPage.Ajustes -> Ajustes(state, viewModel, onNavigate, onLogout)
+        WiPage.Racha -> RachaPage(streak)
         in WiPage.mainPages -> PlaceholderPage(page)
         else -> InfoPage(page)
     }
